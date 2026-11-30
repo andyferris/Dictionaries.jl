@@ -10,6 +10,7 @@ Serialization = "9e88b42a-f829-5b0c-bbe9-9e923198166b"
 
 [compat]
 Indexing = "1.1"
+Random = "<0.0.1, 1.6"
 julia = "1.6"
 
 [extras]
