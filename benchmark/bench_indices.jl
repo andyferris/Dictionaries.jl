@@ -6,8 +6,9 @@ using OrderedCollections
 
 const suite = BenchmarkGroup()
 
-# sizes = [10, 100, 1000, 10_000]
-sizes = [100]
+# The full set of sizes takes a long time to run; it can be restricted with
+# e.g. `DICTIONARIES_BENCHMARK_SIZES=100,1000`.
+sizes = parse.(Int, split(get(ENV, "DICTIONARIES_BENCHMARK_SIZES", "10,100,1000,10000"), ','))
 cutoff = 101
 
 function build_vector_by_insertion(n)

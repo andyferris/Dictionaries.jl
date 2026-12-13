@@ -8,6 +8,9 @@ jobs:
   Benchmark:
     runs-on: ubuntu-latest
     if: contains(github.event.pull_request.labels.*.name, 'benchmark')
+    env:
+      # Running all sizes takes over an hour per commit, restrict it on CI.
+      DICTIONARIES_BENCHMARK_SIZES: '100,1000'
     steps:
       - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@latest
