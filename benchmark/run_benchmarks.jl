@@ -1,18 +1,14 @@
-# Each file of the form "bench_$(name).jl" in this directory is `include`d and
-# its last statement is assumed to be a `BenchmarkGroup`.  This group is added
-# to the top-level group `SUITE` with the `$name` extracted from the file name.
+# Run the full benchmark suite locally and collect the results in a `DataFrame`:
+#
+#     julia --project=benchmark benchmark/run_benchmarks.jl
+#
+# The sizes can be restricted with e.g. `DICTIONARIES_BENCHMARK_SIZES=100,1000`.
 
 using BenchmarkTools
 using DataFrames
 using Statistics
 
-const SUITE = BenchmarkGroup()
-for file in sort(readdir(@__DIR__))
-    if startswith(file, "bench_") && endswith(file, ".jl")
-        SUITE[chop(file, head = length("bench_"), tail = length(".jl"))] =
-            include(file)
-    end
-end
+include("benchmarks.jl")
 
 tune!(SUITE)
 results = run(SUITE; verbose=true, seconds=1)
