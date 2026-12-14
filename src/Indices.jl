@@ -309,10 +309,12 @@ end
 end
 
 @propagate_inbounds function iteratetoken_reverse(indices::Indices)
-    index = length(indices)
     if _holes(indices) == 0
+        index = length(indices)
         return index > 0 ? ((0, index), index) : nothing
     end
+    # With holes, `length(indices)` undercounts the occupied range: start from the end of the storage
+    index = length(_hashes(indices))
     @inbounds while index > 0
         if _hashes(indices)[index] & deletion_mask === zero(UInt)
             return ((0, index), index)
