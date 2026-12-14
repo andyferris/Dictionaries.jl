@@ -248,11 +248,7 @@ function Base.show(io::IO, ::MIME"text/plain", d::AbstractDictionary)
 end
 
 function shrink_to!(strs, width)
-    @static if VERSION >= v"1.9"
-      strs .= Base._truncate_at_width_or_chars.(true, strs, width)
-    else
-      strs .= Base._truncate_at_width_or_chars.(strs, width)
-    end
+    strs .= Base._truncate_at_width_or_chars.(true, strs, width)
 end
 
 Base.summary(io::IO, dict::AbstractDictionary) = dict_summary(io, dict)
