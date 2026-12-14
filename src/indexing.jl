@@ -50,6 +50,14 @@ end
     return map(i -> @inbounds(d[i]), inds)
 end
 
+# When the indexer's keys are abstractly typed, inference can't determine the return type
+# of `d[i]`, so the output would have `Any` values. The `AbstractDictionary` interface
+# guarantees the value type, so we assert it.
+@inline function Indexing.getindices(d::AbstractDictionary, inds::AbstractDictionary)
+    @boundscheck checkindices(keys(d), inds)
+    return map(i -> @inbounds(d[i])::valtype(d), inds)
+end
+
 @inline function Indexing.setindices!(d, value, inds::AbstractDictionary)
     @boundscheck checkindices(keys(d), inds)
     foreach(i -> @inbounds(d[i] = value), inds)

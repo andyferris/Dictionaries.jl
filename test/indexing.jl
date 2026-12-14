@@ -30,4 +30,16 @@
     setindices!(d, 2, d2)
     
     @test issetequal(pairs(d), [1=>1, 2=>2, 3=>2, 4=>2, 5=>0])
+
+    @testset "abstract key types (#97)" begin
+        d3 = Dictionary{Any}(["X", "Y"], [1, 2])
+        @test getindices(d3, Indices(["X"]))::Dictionary{String, Int} == dictionary(["X" => 1])
+        @test getindices(d3, Indices{Any}(["X"]))::Dictionary{Any, Int} == dictionary(["X" => 1])
+
+        d4 = Dictionary{Tuple, Int}([(1, 1), (1, 2)], [1, 2])
+        @test getindices(d4, Indices{Tuple}([(1, 1), (1, 2)]))::Dictionary{Tuple, Int} == d4
+
+        d5 = ArrayDictionary{Any}(["X", "Y"], [1, 2])
+        @test getindices(d5, Indices{Any}(["Y"]))::Dictionary{Any, Int} == dictionary(["Y" => 2])
+    end
 end
