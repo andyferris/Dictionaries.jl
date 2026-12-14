@@ -34,4 +34,31 @@ using Test
         #@test d[begin] == 1 # Parsing issues on earlier versions of Julia...
         @test d[end] == 2
     end
+
+    @testset "with holes (#173, #182)" begin
+        inds = Indices([1, 2, 3, 4])
+        delete!(inds, 4)
+        insert!(inds, 5)
+        @test collect(inds) == [1, 2, 3, 5]
+        @test last(inds) == 5
+        @test lastindex(inds) == 5
+        @test collect(Iterators.reverse(inds)) == [5, 3, 2, 1]
+        @test foldr(vcat, inds; init = Int[]) == [1, 2, 3, 5]
+
+        d = Dictionary{Int32, String}()
+        ks = Int32[1:14; 16:26; 45; 34; 35; 15; 36; 37]
+        for (i, k) in enumerate(ks)
+            insert!(d, k, "v$i")
+        end
+        for k in (37, 36, 15, 35, 34)
+            delete!(d, k)
+        end
+        insert!(d, 34, "a")
+        insert!(d, 35, "b")
+        @test length(d) == 28
+        @test lastindex(d) == 35
+        @test last(d) == "b"
+        @test collect(Iterators.reverse(keys(d))) == reverse(collect(keys(d)))
+        @test length(collect(Iterators.reverse(d))) == 28
+    end
 end
