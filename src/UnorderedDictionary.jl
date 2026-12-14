@@ -35,12 +35,32 @@ function UnorderedDictionary{I, T}(h::UnorderedIndices{I}, ::UndefInitializer) w
     return UnorderedDictionary{I, T}(h, Vector{T}(undef, length(h.slots)), nothing)
 end
 
+# Match keys and values in one pass, including when either length is unknown.
+function _foreach_keyvalue(f, indices, values)
+    sized = Union{Base.HasLength, Base.HasShape}
+    if Base.IteratorSize(indices) isa sized && Base.IteratorSize(values) isa sized
+        length(indices) == length(values) || throw(DimensionMismatch("indices and values must have the same length"))
+    end
+
+    key = iterate(indices)
+    val = iterate(values)
+    while key !== nothing && val !== nothing
+        f(key[1], val[1])
+        key = iterate(indices, key[2])
+        val = iterate(values, val[2])
+    end
+    if key !== nothing || val !== nothing
+        throw(DimensionMismatch("indices and values must have the same length"))
+    end
+    return nothing
+end
+
 function UnorderedDictionary{I, T}(indices::UnorderedIndices{I}, values) where {I, T}
     vals = Vector{T}(undef, length(indices.slots))
     d = UnorderedDictionary{I, T}(indices, vals, nothing)
 
-    @inbounds for (i, v) in zip(tokens(indices), values)
-        vals[i] = v
+    _foreach_keyvalue(tokens(indices), values) do i, v
+        @inbounds vals[i] = v
     end
 
     return d
@@ -52,7 +72,7 @@ end
     UnorderedDictionary{I, T}(indices, values)
 
 Construct a `UnorderedDictionary` with indices from `indices` and values from `values`, matched
-in iteration order.
+in iteration order. The two iterators must have the same length.
 """
 function UnorderedDictionary{I, T}(indices, values) where {I, T}
     iter_size = Base.IteratorSize(indices)
@@ -62,7 +82,7 @@ function UnorderedDictionary{I, T}(indices, values) where {I, T}
         d = UnorderedDictionary{I, T}()
     end
 
-    for (i, v) in zip(indices, values)
+    _foreach_keyvalue(indices, values) do i, v
         insert!(d, i, v)
     end
 
