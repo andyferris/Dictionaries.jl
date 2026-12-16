@@ -254,3 +254,34 @@
         end
     end
 end
+
+@testset "Unordered size hints" begin
+    d = UnorderedDictionary([:a, :b], ["first", "second"])
+    shared = similar(d, Int)
+    shared[:a], shared[:b] = 1, 2
+    @test sizehint!(d, 1) === d
+    @test sharetokens(d, shared)
+    @test (d[:a], d[:b]) == ("first", "second")
+    @test (shared[:a], shared[:b]) == (1, 2)
+
+    d = UnorderedDictionary{Int, String}()
+    inds = keys(d)
+    @test sizehint!(d, 64) === d
+    insert!(d, 1, "one")
+    insert!(d, 2, "two")
+    @test sizehint!(d, 256) === d
+    @test keys(d) === inds
+    @test (d[1], d[2]) == ("one", "two")
+
+    partial = UnorderedDictionary{Int, String}(UnorderedIndices([1, 2]), undef)
+    partial[2] = "two"
+    @test sizehint!(partial, 256) === partial
+    @test !isassigned(partial, 1)
+    @test partial[2] == "two"
+
+    inds = UnorderedIndices{Int}()
+    @test sizehint!(inds, 64) === inds
+    insert!(inds, 1)
+    @test sizehint!(inds, 1) === inds
+    @test 1 in inds
+end
