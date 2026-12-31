@@ -237,16 +237,6 @@ function _rehash!(h::UnorderedIndices{T}, oldv::Union{Nothing, Vector}, newsz::I
     sz = length(olds)
     newsz = Base._tablesz(newsz)
     h.idxfloor = 1
-    if h.count == 0
-        resize!(slots, newsz)
-        fill!(slots, 0)
-        resize!(inds, newsz)
-        error()
-        oldv === nothing || resize!(oldv, newsz)
-        h.ndel = 0
-        return oldv
-    end
-
     slots = zeros(UInt8, newsz)
     keys = Vector{T}(undef, newsz)
     vals = oldv === nothing ? nothing : Vector{eltype(oldv)}(undef, newsz)
@@ -256,7 +246,6 @@ function _rehash!(h::UnorderedIndices{T}, oldv::Union{Nothing, Vector}, newsz::I
     for i ∈ 1:sz
         @inbounds if olds[i] == 0x1
             k = oldk[i]
-            v = vals === nothing ? nothing : oldv[i]
             index0 = index = hashtoken(k, newsz)
             while slots[index] != 0
                 index = (index & (newsz-1)) + 1
@@ -265,7 +254,9 @@ function _rehash!(h::UnorderedIndices{T}, oldv::Union{Nothing, Vector}, newsz::I
             probe > maxprobe && (maxprobe = probe)
             slots[index] = 0x1
             keys[index] = k
-            vals === nothing || (vals[index] = v)
+            if vals !== nothing && isassigned(oldv, i)
+                vals[index] = oldv[i]
+            end
             count += 1
         end
     end
@@ -279,7 +270,10 @@ function _rehash!(h::UnorderedIndices{T}, oldv::Union{Nothing, Vector}, newsz::I
     return vals
 end
 
-Base.sizehint!(h::UnorderedIndices, newsz::Int) = _sizehint!(h, nothing, newsz)
+function Base.sizehint!(h::UnorderedIndices, newsz::Int)
+    _sizehint!(h, nothing, newsz)
+    return h
+end
 
 function _sizehint!(h::UnorderedIndices{T}, values::Union{Nothing, Vector}, newsz::Int) where {T}
     oldsz = length(h.slots)
@@ -287,7 +281,7 @@ function _sizehint!(h::UnorderedIndices{T}, values::Union{Nothing, Vector}, news
         # TODO: shrink
         # be careful: rehash!() assumes everything fits. it was only designed
         # for growing.
-        return hash
+        return values
     end
     # grow at least 25%
     newsz = min(max(newsz, (oldsz*5)>>2),
