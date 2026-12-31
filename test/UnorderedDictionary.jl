@@ -297,3 +297,21 @@ end
     @test sizehint!(inds, 1) === inds
     @test 1 in inds
 end
+
+@testset "Unordered rehash (#185)" begin
+    d = UnorderedDictionary(1:10, string.(1:10))
+    @test Base.rehash!(d, 1024) === d
+    @test length(d.values) == length(keys(d).slots) == 1024
+    @test all(d[i] == string(i) for i in 1:10)
+
+    # The default size may shrink the table
+    @test Base.rehash!(d) === d
+    @test length(d.values) == length(keys(d).slots)
+    @test all(d[i] == string(i) for i in 1:10)
+
+    d = UnorderedDictionary{Int, Int}()
+    @test Base.rehash!(d, 64) === d
+    @test length(d.values) == length(keys(d).slots) == 64
+    insert!(d, 1, 2)
+    @test d[1] == 2
+end
