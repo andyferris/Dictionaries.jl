@@ -207,6 +207,9 @@ function Serialization.deserialize(s::AbstractSerializer, T::Type{<:Indices})
     return T(vals)
 end
 
+# The functions below take a tuple `values` of vectors to keep in sync with the indices. These
+# must be resized before the indices, as a `MemoryValues` gets its length from the indices.
+
 # private (note that newsize must be power of two)
 function rehash!(indices::Indices{I}, newsize::Int, values = (), include_last_values::Bool = true) where {I}
     slots = resize!(_slots(indices), newsize)
@@ -262,11 +265,11 @@ function rehash!(indices::Indices{I}, newsize::Int, values = (), include_last_va
         end
     
         new_size = n_values - _holes(indices)
-        resize!(_values(indices), new_size)
-        resize!(_hashes(indices), new_size)
         map(values) do (vals)
             resize!(vals, new_size)
         end
+        resize!(_values(indices), new_size)
+        resize!(_hashes(indices), new_size)
         setfield!(indices, :holes, 0)
     end
     return indices
@@ -410,6 +413,9 @@ function gettoken!(indices::Indices{I}, i::I, values = ()) where {I}
     end
 
     new_index = n_values + 1
+    map(values) do (vals)
+        resize!(vals, n_values + 1) # `new_index` is reassigned below, capturing it would box it
+    end
     if deleted_slot == 0
         # Use the trail slot
         _slots(indices)[trial_slot] = new_index
@@ -419,9 +425,6 @@ function gettoken!(indices::Indices{I}, i::I, values = ()) where {I}
     end
     push!(_hashes(indices), full_hash)
     push!(_values(indices), i)
-    map(values) do (vals)
-        resize!(vals, length(vals) + 1)
-    end
 
     # Expand the hash map when it reaches 2/3rd full
     if 3 * new_index > 2 * n_slots
@@ -469,13 +472,12 @@ end
 end
 
 function Base.empty!(indices::Indices{I}, values = ()) where {I} 
+    foreach(empty!, values)
     setfield!(indices, :hashes, Vector{UInt}())
     setfield!(indices, :values, Vector{I}())
     setfield!(indices, :slots, fill(0, 8))
     setfield!(indices, :holes, 0)
 
-    foreach(empty!, values)
-    
     return indices
 end
 
@@ -501,9 +503,9 @@ end
         end
     end
     newsize = j[]
+    map(vec -> resize!(vec, newsize), values)
     resize!(indices_values, newsize)
     resize!(hashes, newsize)
-    map(vec -> resize!(vec, newsize), values)
     setfield!(indices, :holes, 0)
     newsize = Base._tablesz(3*length(_values(indices)) >> 0x01)
     rehash!(indices, newsize, values)

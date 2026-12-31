@@ -1,11 +1,46 @@
-struct Dictionary{I, T} <: AbstractDictionary{I, T}
-    indices::Indices{I}
-    values::Vector{T}
+"""
+    GenericDictionary{I, T, V <: AbstractVector{T}}
 
-    function Dictionary{I, T}(inds::Indices{I}, values::Vector{T}, ::Nothing) where {I, T}
+A hash-based dictionary storing its values in a vector of type `V`.
+
+`Dictionary{I, T}` is the alias using the default `V`: `Memory{T}`, or `Vector{T}` on Julia
+versions without `Memory`. Any other `V` must support `resize!` for insertion and deletion.
+"""
+mutable struct GenericDictionary{I, T, V <: AbstractVector{T}} <: AbstractDictionary{I, T}
+    const indices::Indices{I}
+    values::V # A `Memory` may be longer than needed, see memory.jl
+
+    function GenericDictionary{I, T, V}(inds::Indices{I}, values::V, ::Nothing) where {I, T, V <: AbstractVector{T}}
        @assert length(values) == length(_values(inds))
-       return new{I,T}(inds, values)
+       return new{I, T, V}(inds, values)
     end
+end
+
+@static if isdefined(Core, :Memory)
+    const Dictionary{I, T} = GenericDictionary{I, T, Memory{T}}
+else
+    const Dictionary{I, T} = GenericDictionary{I, T, Vector{T}}
+end
+
+"""
+    GenericDictionary(inds, values)
+
+Construct a hash-based dictionary which uses the vector `values` as its storage, without
+copying it.
+
+# Example
+
+```julia
+julia> GenericDictionary(["a", "b"], [1, 2])
+2-element GenericDictionary{String, Int64, Vector{Int64}}
+ "a" │ 1
+ "b" │ 2
+```
+"""
+GenericDictionary(inds, values) = GenericDictionary(Indices(inds), values)
+GenericDictionary(inds::Indices, values) = GenericDictionary(inds, vec(collect(values)))
+function GenericDictionary(inds::Indices{I}, values::AbstractVector{T}) where {I, T}
+    return GenericDictionary{I, T, typeof(values)}(inds, values)
 end
 
 """
@@ -25,10 +60,11 @@ julia> d = Dictionary{Int, Int}()
 Dictionary(; sizehint = 8) = Dictionary{Any, Any}(; sizehint = sizehint)
 Dictionary{I}(; sizehint = 8) where {I} = Dictionary{I, Any}(; sizehint = sizehint)
 
-function Dictionary{I, T}(; sizehint = 8) where {I, T}
-    values = Vector{T}()
-    sizehint!(values, sizehint)
-    Dictionary{I, T}(Indices{I}(; sizehint = sizehint), values, nothing)
+# `Dictionary{I, T}` is fully parameterized, so it shares these constructors with other backings
+function GenericDictionary{I, T, V}(; sizehint = 8) where {I, T, V <: AbstractVector{T}}
+    dict = GenericDictionary{I, T, V}(Indices{I}(; sizehint = sizehint), similar(V, (0,)), nothing)
+    sizehint!(tokenized(dict), sizehint)
+    return dict
 end
 
 """
@@ -59,10 +95,8 @@ julia> Dictionary(3:-1:1)
 """
 Dictionary(indexable) = Dictionary(keys(indexable), values(indexable))
 Dictionary{I}(indexable) where {I} = Dictionary{I}(keys(indexable), values(indexable))
-Dictionary{I, T}(indexable) where {I, T} = Dictionary{I, T}(keys(indexable), values(indexable))
-
-Dictionary{I, T}(indexable::Dictionary) where {I, T} = Dictionary{I, T}(convert(Indices{I}, keys(indexable)), convert(Vector{T}, indexable.values), nothing)
-
+GenericDictionary{I, T, V}(indexable) where {I, T, V <: AbstractVector{T}} = GenericDictionary{I, T, V}(keys(indexable), values(indexable))
+GenericDictionary{I, T, V}(indexable::GenericDictionary) where {I, T, V <: AbstractVector{T}} = convert(GenericDictionary{I, T, V}, indexable)
 
 """
     Dictionary(inds, values)
@@ -110,11 +144,11 @@ function Dictionary{I}(inds::Indices{I}, values) where {I}
     return Dictionary{I, eltype(values)}(inds, values)
 end
 
-function Dictionary{I, T}(inds, values) where {I, T}
-    return Dictionary{I, T}(Indices{I}(inds), values)
+function GenericDictionary{I, T, V}(inds, values) where {I, T, V <: AbstractVector{T}}
+    return GenericDictionary{I, T, V}(Indices{I}(inds), values)
 end
 
-function Dictionary{I, T}(inds::Indices{I}, values) where {I, T}
+function GenericDictionary{I, T, V}(inds::Indices{I}, values) where {I, T, V <: AbstractVector{T}}
     if _holes(inds) != 0
         # TODO instead constructor a vector with holes in it...
         inds = copy(inds)
@@ -122,26 +156,25 @@ function Dictionary{I, T}(inds::Indices{I}, values) where {I, T}
 
     iter_size = Base.IteratorSize(values)
     if iter_size isa Union{Base.HasLength, Base.HasShape}
-        vs = Vector{T}(undef, length(values))
+        vs = similar(V, (length(values),))
         @inbounds for (i, v) in enumerate(values)
             vs[i] = v
         end
-        return Dictionary{I, T}(inds, vs, nothing)
     else
         vs = Vector{T}()
         for v in values
             push!(vs, v)
         end
-        return Dictionary{I, T}(inds, vs, nothing)
     end
+    return GenericDictionary{I, T, V}(inds, _convert_values(V, vs), nothing)
 end
 
-function Dictionary{I, T}(inds::Indices{I}, values::AbstractVector) where {I, T}
+function GenericDictionary{I, T, V}(inds::Indices{I}, values::AbstractVector) where {I, T, V <: AbstractVector{T}}
     if _holes(inds) != 0
         # TODO instead constructor a vector with holes in it...
         inds = copy(inds)
     end
-    return Dictionary{I, T}(inds, convert(Vector{T}, values), nothing)
+    return GenericDictionary{I, T, V}(inds, _convert_values(V, values), nothing)
 end
 
 """
@@ -160,30 +193,39 @@ julia> Dictionary{Int, Float64}([1,2,3], undef)
  3 │ 6.92200163794736e-310
 ```
 """
-function Dictionary{I, T}(inds::Indices{I}, ::UndefInitializer) where {I, T}
-    vs = Vector{T}(undef, length(_values(inds)))
-    return Dictionary{I, T}(inds, vs, nothing)
+function GenericDictionary{I, T, V}(inds::Indices{I}, ::UndefInitializer) where {I, T, V <: AbstractVector{T}}
+    return GenericDictionary{I, T, V}(inds, similar(V, (length(_values(inds)),)), nothing)
 end
 
-function Base.convert(::Type{Dictionary{I, T}}, dict::Dictionary) where {I, T}
-    return Dictionary{I, T}(convert(Indices{I}, dict.indices), convert(Vector{T}, dict.values), nothing)
+function Base.convert(::Type{GenericDictionary{I, T, V}}, dict::GenericDictionary) where {I, T, V <: AbstractVector{T}}
+    return GenericDictionary{I, T, V}(convert(Indices{I}, keys(dict)), _convert_values(V, _stored_values(dict)), nothing)
 end
-Base.convert(::Type{T}, dict::T) where {T<:Dictionary} = dict
+Base.convert(::Type{GenericDictionary{I, T, V}}, dict::GenericDictionary{I, T, V}) where {I, T, V <: AbstractVector{T}} = dict
+Base.convert(::Type{T}, dict::T) where {T <: GenericDictionary} = dict
 
-Base.copy(dict::Dictionary) = Dictionary(copy(dict.indices), copy(dict.values))
+function Base.copy(dict::GenericDictionary{I, T}) where {I, T}
+    vals = _copy_values(dict)
+    return GenericDictionary{I, T, typeof(vals)}(copy(keys(dict)), vals, nothing)
+end
 
-function Base.deepcopy_internal(dict::Dictionary{I,T}, id::IdDict) where {I,T}
+function Base.deepcopy_internal(dict::GenericDictionary, id::IdDict)
     if haskey(id, dict)
-        id[dict]::Dictionary{I,T}
+        id[dict]::typeof(dict)
     else
-        id[dict] = Dictionary{I,T}(Base.deepcopy_internal(keys(dict), id), Base.deepcopy_internal(collect(dict), id))
+        id[dict] = typeof(dict)(Base.deepcopy_internal(keys(dict), id), Base.deepcopy_internal(_compact_values(dict), id))
     end
 end
 
-function Serialization.serialize(s::AbstractSerializer, dict::T) where {T<:Dictionary}
+function Serialization.serialize(s::AbstractSerializer, dict::T) where {T<:GenericDictionary}
     serialize_type(s, T, false)
     serialize(s, keys(dict))
-    serialize(s, collect(dict))
+    serialize(s, _compact_values(dict))
+end
+
+function Serialization.deserialize(s::AbstractSerializer, T::Type{<:GenericDictionary})
+    inds = deserialize(s)
+    vals = deserialize(s)
+    return T(inds, vals)
 end
 
 """
@@ -250,7 +292,7 @@ function __dictionary(key, value, dict, iter, s)
         if !(i isa I) && promote_type(typeof(i), I) != I
             new_inds = copy(keys(dict), promote_type(I, typeof(i)))
             new_dict = similar(new_inds, promote_type(T, typeof(v)))
-            copyto!(new_dict.values, dict.values)
+            copyto!(_stored_values(new_dict), _stored_values(dict))
             (hadtoken, token) = gettoken!(new_dict, i)
             if !hadtoken
                 @inbounds settokenvalue!(new_dict, token, v)
@@ -302,87 +344,106 @@ end
 
 # indices
 
-Base.keys(dict::Dictionary) = getfield(dict, :indices)
-_values(dict::Dictionary) = getfield(dict, :values)
+Base.keys(dict::GenericDictionary) = getfield(dict, :indices)
+_values(dict::GenericDictionary) = getfield(dict, :values)
 
-Base.vec(dict::Dictionary) =
-    keys(dict).holes == 0 ? dict.values :
+# The entries of `_values(dict)` in use (including holes), sharing the same storage
+_stored_values(dict::GenericDictionary) = _values(dict)
+
+_copy_values(dict::GenericDictionary) = copy(_values(dict))
+_convert_values(::Type{V}, values::AbstractVector) where {V} = convert(V, values)
+
+# A copy of the values without the holes
+function _compact_values(dict::GenericDictionary)
+    out = similar(_values(dict), length(dict))
+    for (i, v) in enumerate(dict)
+        out[i] = v
+    end
+    return out
+end
+
+# Release the reference held by a deleted slot, where the storage type allows it
+_unset!(::AbstractVector, ::Int) = nothing
+_unset!(values::Vector, index::Int) = (Base._unsetindex!(values, index); nothing)
+
+Base.vec(dict::GenericDictionary) =
+    keys(dict).holes == 0 ? _stored_values(dict) :
     error("Cannot convert `Dictionary` with holes to vector without copying. Use `collect(dict)` instead.")
 
 # tokens
 
-tokenized(dict::Dictionary) = _values(dict)
+tokenized(dict::GenericDictionary) = _values(dict)
 
 # values
 
-function istokenassigned(dict::Dictionary, (_slot, index))
+function istokenassigned(dict::GenericDictionary, (_slot, index))
     return isassigned(_values(dict), index)
 end
 
-function istokenassigned(dict::Dictionary, index::Int)
+function istokenassigned(dict::GenericDictionary, index::Int)
     return isassigned(_values(dict), index)
 end
 
-@propagate_inbounds function gettokenvalue(dict::Dictionary, (_slot, index))
+@propagate_inbounds function gettokenvalue(dict::GenericDictionary, (_slot, index))
     return _values(dict)[index]
 end
 
-@propagate_inbounds function gettokenvalue(dict::Dictionary, index::Int)
+@propagate_inbounds function gettokenvalue(dict::GenericDictionary, index::Int)
     return _values(dict)[index]
 end
 
-issettable(::Dictionary) = true
+issettable(::GenericDictionary) = true
 
-@propagate_inbounds function settokenvalue!(dict::Dictionary{<:Any, T}, (_slot, index), value::T) where {T}
+@propagate_inbounds function settokenvalue!(dict::GenericDictionary{<:Any, T}, (_slot, index), value::T) where {T}
     _values(dict)[index] = value
     return dict
 end
 
-@propagate_inbounds function settokenvalue!(dict::Dictionary{<:Any, T}, index::Int, value::T) where {T}
+@propagate_inbounds function settokenvalue!(dict::GenericDictionary{<:Any, T}, index::Int, value::T) where {T}
     _values(dict)[index] = value
     return dict
 end
 
 # insertion
 
-isinsertable(::Dictionary) = true
+isinsertable(::GenericDictionary) = true
 
-function gettoken!(dict::Dictionary{I}, i::I) where {I}
-    (hadtoken, (slot, index)) = gettoken!(keys(dict), i, (_values(dict),))
+function gettoken!(dict::GenericDictionary{I}, i::I) where {I}
+    (hadtoken, (slot, index)) = gettoken!(keys(dict), i, (tokenized(dict),))
     return (hadtoken, (slot, index))
 end
 
-function deletetoken!(dict::Dictionary{I, T}, (slot, index)) where {I, T}
-    isbitstype(T) || ccall(:jl_arrayunset, Cvoid, (Any, UInt), _values(dict), index-1)
-    deletetoken!(keys(dict), (slot, index), (_values(dict),))
+function deletetoken!(dict::GenericDictionary, (slot, index))
+    _unset!(_values(dict), index)
+    deletetoken!(keys(dict), (slot, index), (tokenized(dict),))
     return dict
 end
 
 
-function Base.empty!(dict::Dictionary{I, T}) where {I, T}
-    empty!(_values(dict))
+function Base.empty!(dict::GenericDictionary)
+    resize!(tokenized(dict), 0)
     empty!(keys(dict))
 
     return dict
 end
 
-function Base.filter!(pred, dict::Dictionary)
+function Base.filter!(pred, dict::GenericDictionary)
     indices = keys(dict)
-    _filter!(token -> pred(@inbounds gettokenvalue(dict, token)), indices, (_values(dict),))
+    _filter!(token -> pred(@inbounds gettokenvalue(dict, token)), indices, (tokenized(dict),))
     return dict
 end
 
-function Base.filter!(pred, dict::PairDictionary{<:Any, <:Any, <:Dictionary})
+function Base.filter!(pred, dict::PairDictionary{<:Any, <:Any, <:GenericDictionary})
     d = dict.d
     indices = keys(d)
-    _filter!(token -> pred(@inbounds gettokenvalue(indices, token) => gettokenvalue(d, token)), indices, (_values(d),))
+    _filter!(token -> pred(@inbounds gettokenvalue(indices, token) => gettokenvalue(d, token)), indices, (tokenized(d),))
     return dict
 end
 
 # Factories
 
 function Base.similar(indices::Indices{I}, ::Type{T}) where {I, T}
-    return Dictionary{I, T}(indices, Vector{T}(undef, length(_values(indices))), nothing)
+    return Dictionary{I, T}(indices, undef)
 end
 
 """
@@ -393,12 +454,12 @@ options supported by `sort`. Note that this only works on supported types.
 
 See also `sort`, `sortkeys!` and `sortpairs!`.
 """
-function Base.sort!(dict::Dictionary; kwargs...)
+function Base.sort!(dict::GenericDictionary; kwargs...)
     inds = keys(dict)
     if inds.holes != 0
-        rehash!(inds, length(inds.slots), (dict.values,))
+        rehash!(inds, length(inds.slots), (tokenized(dict),))
     end
-    perm = sortperm(dict.values; kwargs...)
+    perm = sortperm(_stored_values(dict); kwargs...)
     iperm = invperm(perm)
     inds.values = @inbounds inds.values[perm]
     inds.hashes = @inbounds inds.hashes[perm]
@@ -408,7 +469,7 @@ function Base.sort!(dict::Dictionary; kwargs...)
             inds.slots[i] = iperm[s]
         end
     end
-    permute!(dict.values, perm)
+    permute!(_stored_values(dict), perm)
     return dict
 end
 
@@ -422,10 +483,10 @@ options supported by `sort`. Note that this only works on supported types.
 
 See also `sortkeys`, `sort!` and `sortpairs!`.
 """
-function sortkeys!(dict::Dictionary; kwargs...)
+function sortkeys!(dict::GenericDictionary; kwargs...)
     inds = keys(dict)
     if inds.holes != 0
-        rehash!(inds, length(inds.slots), (dict.values,))
+        rehash!(inds, length(inds.slots), (tokenized(dict),))
     end
     perm = sortperm(inds.values; kwargs...)
     iperm = invperm(perm)
@@ -437,7 +498,7 @@ function sortkeys!(dict::Dictionary; kwargs...)
             inds.slots[i] = iperm[s]
         end
     end
-    permute!(dict.values, perm)
+    permute!(_stored_values(dict), perm)
     return dict
 end
 
@@ -449,14 +510,14 @@ options supported by `sort`.
 
 See also `sortpairs`,`sort!` and `sortkeys!`.
 """
-function sortpairs!(dict::Dictionary; by = identity, kwargs...)
+function sortpairs!(dict::GenericDictionary; by = identity, kwargs...)
     inds = keys(dict)
     if inds.holes != 0
-        rehash!(inds, length(inds.slots), (dict.values,))
+        rehash!(inds, length(inds.slots), (tokenized(dict),))
     end
-    vals = dict.values
+    vals = _stored_values(dict)
     inds_vals = inds.values
-    perm = sortperm(keys(dict.values); by = i -> by(@inbounds(inds_vals[i]) => @inbounds(vals[i])), kwargs...)
+    perm = sortperm(keys(vals); by = i -> by(@inbounds(inds_vals[i]) => @inbounds(vals[i])), kwargs...)
     iperm = invperm(perm)
     inds.values = @inbounds inds.values[perm]
     inds.hashes = @inbounds inds.hashes[perm]
@@ -466,6 +527,6 @@ function sortpairs!(dict::Dictionary; by = identity, kwargs...)
             inds.slots[i] = iperm[s]
         end
     end
-    permute!(dict.values, perm)
+    permute!(_stored_values(dict), perm)
     return dict
 end

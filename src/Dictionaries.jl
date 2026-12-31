@@ -7,7 +7,7 @@ using Serialization: Serialization, deserialize, serialize, serialize_type, Abst
 
 export getindices, setindices!
 
-export AbstractDictionary, AbstractIndices, IndexError, ArrayIndices, Indices, Dictionary, ArrayDictionary, MappedDictionary, ReverseIndices, ReverseDictionary, DictionaryView, FilteredDictionary, FilteredIndices, BroadcastedDictionary, FillDictionary, UnorderedIndices, UnorderedDictionary
+export AbstractDictionary, AbstractIndices, IndexError, ArrayIndices, Indices, Dictionary, GenericDictionary, ArrayDictionary, MappedDictionary, ReverseIndices, ReverseDictionary, DictionaryView, FilteredDictionary, FilteredIndices, BroadcastedDictionary, FillDictionary, UnorderedIndices, UnorderedDictionary
 
 export dictionary, index, distinct, disjoint, isdictequal, filterview, sortkeys, sortpairs, sortkeys!, sortpairs!
 export issettable, isinsertable, set!, setwith!, unset!
@@ -32,6 +32,7 @@ include("ArrayIndices.jl")
 include("ArrayDictionary.jl")
 include("Indices.jl")
 include("Dictionary.jl")
+isdefined(Core, :Memory) && include("memory.jl")
 include("UnorderedIndices.jl")
 include("UnorderedDictionary.jl")
 include("FillDictionary.jl")

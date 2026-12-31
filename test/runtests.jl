@@ -11,6 +11,7 @@ end
 @testset "Dictionaries" begin
     include("Indices.jl")
     include("Dictionary.jl")
+    include("GenericDictionary.jl")
     include("ArrayIndices.jl")
     include("ArrayDictionary.jl")
     include("PairDictionary.jl")
