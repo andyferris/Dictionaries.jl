@@ -1,6 +1,18 @@
 @testset "UnorderedDictionary" begin
     @test UnorderedDictionary() isa UnorderedDictionary{Any, Any}
 
+    @testset "key and value iterator lengths" begin
+        unknown(xs) = Iterators.filter(_ -> true, xs)
+        for inds in (['a', 'b'], unknown(['a', 'b']), UnorderedIndices(['a', 'b']))
+            for vals in ([1], unknown([1]), [1, 2, 3], unknown([1, 2, 3]))
+                @test_throws DimensionMismatch UnorderedDictionary(inds, vals)
+            end
+            d = UnorderedDictionary(inds, unknown([1, 2]))
+            @test collect(d[i] for i in inds) == [1, 2]
+        end
+        @test isempty(UnorderedDictionary(unknown(Char[]), unknown(Int[])))
+    end
+
     d = UnorderedDictionary{Int64, Int64}()
 
     @test eltype(d) === Int64
