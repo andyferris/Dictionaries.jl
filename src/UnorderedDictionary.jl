@@ -185,7 +185,7 @@ function Base.sizehint!(d::UnorderedDictionary, sz::Int)
 end
 
 function Base.rehash!(d::UnorderedDictionary, newsz::Int = length(d.indices))
-    _rehash!(d.indices, d.values, newsz)
+    d.values = _rehash!(d.indices, d.values, newsz)
     return d
 end
 
