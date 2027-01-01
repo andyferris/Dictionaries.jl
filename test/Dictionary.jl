@@ -409,4 +409,19 @@
         @test keys(d_key_copy[2]) == d_key_copy[1]
         @test d_key_copy[1] === d_key_copy[3]
     end
+
+    @testset "indices with holes" begin
+        inds = Indices(string.(1:8))
+        delete!(inds, "2")
+        expected = [1, 3, 4, 5, 6, 7, 8]
+        for values in (expected, (x for x in expected), Iterators.filter(!=(2), 1:8))
+            d = Dictionary{String, Int}(inds, values)
+            @test all(i -> d[string(i)] == i, expected)
+            @test length(d) == 7
+        end
+        d = Dictionary(inds, string.(expected))
+        delete!(d, "5")
+        @test copy(d) == d
+        @test reverse(d)["8"] == "8"
+    end
 end

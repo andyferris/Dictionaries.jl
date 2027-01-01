@@ -116,8 +116,7 @@ end
 
 function Dictionary{I, T}(inds::Indices{I}, values) where {I, T}
     if _holes(inds) != 0
-        # TODO instead constructor a vector with holes in it...
-        inds = copy(inds)
+        inds = rehash!(copy(inds), length(_slots(inds))) # Remove the holes, to match `values`
     end
 
     iter_size = Base.IteratorSize(values)
@@ -138,8 +137,7 @@ end
 
 function Dictionary{I, T}(inds::Indices{I}, values::AbstractVector) where {I, T}
     if _holes(inds) != 0
-        # TODO instead constructor a vector with holes in it...
-        inds = copy(inds)
+        inds = rehash!(copy(inds), length(_slots(inds))) # Remove the holes, to match `values`
     end
     return Dictionary{I, T}(inds, convert(Vector{T}, values), nothing)
 end
@@ -170,7 +168,7 @@ function Base.convert(::Type{Dictionary{I, T}}, dict::Dictionary) where {I, T}
 end
 Base.convert(::Type{T}, dict::T) where {T<:Dictionary} = dict
 
-Base.copy(dict::Dictionary) = Dictionary(copy(dict.indices), copy(dict.values))
+Base.copy(dict::Dictionary{I, T}) where {I, T} = Dictionary{I, T}(copy(dict.indices), copy(dict.values), nothing)
 
 function Base.deepcopy_internal(dict::Dictionary{I,T}, id::IdDict) where {I,T}
     if haskey(id, dict)

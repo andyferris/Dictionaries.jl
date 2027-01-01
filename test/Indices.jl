@@ -233,4 +233,14 @@
     end
 
     # TODO: token interface
+
+    @testset "reverse with holes" begin
+        inds = Indices(string.(1:8))
+        delete!(inds, "2")
+        r = reverse(inds)
+        @test r == Indices(string.([8, 7, 6, 5, 4, 3, 1]))
+        @test all(in(r), inds)
+        @test "2" ∉ r
+        @test length(inds) == 7
+    end
 end

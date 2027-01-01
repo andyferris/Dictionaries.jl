@@ -170,6 +170,9 @@ end
 
 function Base.copy(indices::ReverseIndices{I,Indices{I}}, ::Type{I2}) where {I, I2}
     p = parent(indices)
+    if _holes(p) != 0
+        p = rehash!(copy(p), length(_slots(p))) # Holes may be undefined, which can't be collected
+    end
     l = length(_values(p)) + 1
     old_slots = _slots(p)
     new_slots = similar(old_slots)
