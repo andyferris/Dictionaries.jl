@@ -233,4 +233,17 @@
     end
 
     # TODO: token interface
+
+    @testset "token of a reused deleted slot" begin
+        inds = Indices(1:40)
+        foreach(i -> delete!(inds, i), 1:8)
+        for i in 1:8 # No rehash happens, so the deleted slots are reused
+            (hadtoken, token) = gettoken!(inds, i)
+            @test !hadtoken
+            @test token == gettoken(inds, i)[2]
+            Dictionaries.deletetoken!(inds, token)
+            @test i ∉ inds
+            @test length(inds) == 32
+        end
+    end
 end
