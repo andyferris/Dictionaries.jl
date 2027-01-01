@@ -366,6 +366,11 @@ function Base.empty!(dict::Dictionary{I, T}) where {I, T}
     return dict
 end
 
+function Base.sizehint!(dict::Dictionary, n::Integer)
+    sizehint!(keys(dict), n, (_values(dict),))
+    return dict
+end
+
 function Base.filter!(pred, dict::Dictionary)
     indices = keys(dict)
     _filter!(token -> pred(@inbounds gettokenvalue(dict, token)), indices, (_values(dict),))

@@ -144,4 +144,10 @@
         sortpairs!(dictcopy; by = kv->kv.second=>kv.first)
         @test dictcopy == ArrayDictionary([3, 2, 1], ['a', 'b', 'c'])
     end
+
+    @testset "filter!" begin
+        d = ArrayDictionary([1, 2, 3], [10, 21, 30])
+        @test filter!(iseven, d) === d
+        @test d == ArrayDictionary([1, 3], [10, 30])
+    end
 end

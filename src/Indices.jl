@@ -272,6 +272,17 @@ function rehash!(indices::Indices{I}, newsize::Int, values = (), include_last_va
     return indices
 end
 
+function Base.sizehint!(indices::Indices, n::Integer, values = ())
+    newsize = Base._tablesz((3 * Int(n)) >> 0x01)
+    if newsize > length(_slots(indices))
+        rehash!(indices, newsize, values)
+    end
+    sizehint!(_hashes(indices), n)
+    sizehint!(_values(indices), n)
+    foreach(vals -> sizehint!(vals, n), values)
+    return indices
+end
+
 Base.length(indices::Indices) = length(_values(indices)) - _holes(indices)
 
 # Token interface

@@ -207,6 +207,15 @@
 
     # TODO token interface
 
+    @testset "sizehint!" begin
+        d = Dictionary(1:20, 101:120)
+        delete!(d, 3)
+        @test sizehint!(d, 1000) === d
+        @test d == Dictionary([1:2; 4:20], [101:102; 104:120])
+        insert!(d, 21, 121)
+        @test d[21] == 121
+    end
+
     @testset "filter!" begin
         d = Dictionary([1,2,3,4,5], [1,3,2,4,5])
         filter!(iseven, d)
