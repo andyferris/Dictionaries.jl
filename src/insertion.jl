@@ -198,10 +198,17 @@ Update the value at `i` with the function `f` (`f(dict[i], value)`) or insert `v
 
 Hint: Use [`mergewith!`](@ref) to merge `Dictionary`s together.
 """
-function setwith!(f, d::AbstractDictionary{I}, i, value) where {I}
-    (had_token, token) = gettoken!(d, i)
-    new_value = had_token ? f(@inbounds(gettokenvalue(d, token)), value) : value
-    @inbounds settokenvalue!(d, token, new_value)
+function setwith!(f, d::AbstractDictionary{I, T}, i, value) where {I, T}
+    i2 = convert(I, i)
+    # Converting `value` may throw, so in that case don't insert the index yet
+    (hadindex, token) = value isa T ? gettoken!(d, i2) : gettoken(d, i2)
+    if hadindex
+        @inbounds settokenvalue!(d, token, f(gettokenvalue(d, token), value))
+    elseif value isa T
+        @inbounds settokenvalue!(d, token, value)
+    else
+        set!(d, i2, value)
+    end
     return d
 end
 
@@ -265,14 +272,14 @@ end
 
 
 function Base.get!(f::Callable, d::AbstractDictionary{I, T}, i::I) where {I, T}
-    (hadindex, token) = gettoken!(d, i)
-    if hadindex
+    (hasindex, token) = gettoken(d, i)
+    if hasindex
         return @inbounds gettokenvalue(d, token)
-    else
-        default = convert(T, f())
-        @inbounds settokenvalue!(d, token, default)
-        return default
     end
+    # `f` may throw or modify `d`, so only insert once its result is known
+    default = convert(T, f())
+    set!(d, i, default)
+    return default
 end
 
 
@@ -338,12 +345,7 @@ end
 
 function Base.mergewith!(combiner, d::AbstractDictionary, d2::AbstractDictionary)
     for (i, v) in pairs(d2)
-        (hasindex, token) = gettoken!(d, i)
-        if hasindex
-            @inbounds settokenvalue!(d, token, combiner(gettokenvalue(d, token), v))
-        else
-            @inbounds settokenvalue!(d, token, v)
-        end
+        setwith!(combiner, d, i, v)
     end
     return d
 end
