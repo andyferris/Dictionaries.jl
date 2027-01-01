@@ -119,7 +119,7 @@ end
 Base.parent(dict::Tokenized) = getfield(dict, :parent)
 
 @propagate_inbounds function Base.getindex(d::Tokenized, t)
-    return gettoken(parent(d), t)
+    return gettokenvalue(parent(d), t)
 end
 
 function Base.isassigned(d::Tokenized, t)
@@ -143,7 +143,7 @@ Note: the output is not necessarily an `AbstractDictionary`.
 """
 function tokenized(d::AbstractDictionary)
     if istokenizable(d)
-        return Tokenized{tokentype(d), eltype(d), typeof(d)}(d)
+        return Tokenized{typeof(d)}(d)
     else
         return d
     end

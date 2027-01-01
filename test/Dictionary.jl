@@ -409,4 +409,13 @@
         @test keys(d_key_copy[2]) == d_key_copy[1]
         @test d_key_copy[1] === d_key_copy[3]
     end
+
+    @testset "tokenized fallback" begin
+        d = Dictionary([1, 2], [10, 20])
+        (_, t) = gettoken(d, 2)
+        @test tokenized(pairs(d))[t] == (2 => 20)
+        @test isassigned(tokenized(pairs(d)), t)
+        tokenized(Iterators.reverse(d))[t] = 30
+        @test d[2] == 30
+    end
 end
