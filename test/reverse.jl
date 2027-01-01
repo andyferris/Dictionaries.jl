@@ -61,4 +61,12 @@ using Test
         @test collect(Iterators.reverse(keys(d))) == reverse(collect(keys(d)))
         @test length(collect(Iterators.reverse(d))) == 28
     end
+
+    @testset "setindex!" begin
+        d = Dictionary([1, 2], [10, 20])
+        r = Iterators.reverse(d)
+        @test issettable(r)
+        r[1] = 2
+        @test d == Dictionary([1, 2], [2, 20])
+    end
 end
