@@ -199,12 +199,16 @@ Update the value at `i` with the function `f` (`f(dict[i], value)`) or insert `v
 Hint: Use [`mergewith!`](@ref) to merge `Dictionary`s together.
 """
 function setwith!(f, d::AbstractDictionary{I, T}, i, value) where {I, T}
-    if !(value isa T) && !gettoken(d, i)[1]
-        return set!(d, i, value) # The conversion may throw, which must happen before insertion
+    i2 = convert(I, i)
+    # Converting `value` may throw, so in that case don't insert the index yet
+    (hadindex, token) = value isa T ? gettoken!(d, i2) : gettoken(d, i2)
+    if hadindex
+        @inbounds settokenvalue!(d, token, f(gettokenvalue(d, token), value))
+    elseif value isa T
+        @inbounds settokenvalue!(d, token, value)
+    else
+        set!(d, i2, value)
     end
-    (had_token, token) = gettoken!(d, i)
-    new_value = had_token ? f(@inbounds(gettokenvalue(d, token)), value) : value
-    @inbounds settokenvalue!(d, token, new_value)
     return d
 end
 
