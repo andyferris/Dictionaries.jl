@@ -233,4 +233,17 @@
     end
 
     # TODO: token interface
+
+    @testset "sizehint!" begin
+        inds = Indices(1:20)
+        delete!(inds, 3)
+        @test sizehint!(inds, 1000) === inds
+        @test inds == Indices([1:2; 4:20])
+        n_slots = length(inds.slots)
+        foreach(i -> insert!(inds, i), 21:1000)
+        @test length(inds.slots) == n_slots
+        @test all(in(inds), 4:1000)
+        @test sizehint!(inds, 1) === inds
+        @test length(inds) == 999
+    end
 end

@@ -115,6 +115,13 @@ function Base.empty!(d::ArrayDictionary)
     return d
 end
 
+function Base.filter!(pred, d::ArrayDictionary)
+    rejected = Bool[!pred(v) for v in parent(d)]
+    deleteat!(parent(keys(d)), rejected)
+    deleteat!(parent(d), rejected)
+    return d
+end
+
 empty_type(::Type{<:ArrayDictionary}, ::Type{I}, ::Type{T}) where {I, T} = ArrayDictionary{I, T, ArrayIndices{I, Vector{I}}, Vector{T}}
 empty_type(::Type{<:ArrayIndices}, ::Type{I}, ::Type{T}) where {I, T} = ArrayDictionary{I, T, ArrayIndices{I, Vector{I}}, Vector{T}}
 
