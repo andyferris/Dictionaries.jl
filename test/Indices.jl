@@ -233,4 +233,11 @@
     end
 
     # TODO: token interface
+
+    @testset "lookup after sort!" begin
+        inds = sort!(Indices([3, 1, 2])) # a permutation which is not its own inverse
+        @test inds == Indices([1, 2, 3])
+        @test all(in(inds), 1:3)
+        @test delete!(inds, 1) == Indices([2, 3])
+    end
 end
