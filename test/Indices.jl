@@ -201,6 +201,15 @@
         @test convert(Indices{Int64}, ai)::Indices{Int64} == i
     end
 
+    @testset "convert does not alias" begin
+        inds = Indices([1, 2, 3])
+        inds2 = convert(Indices{Any}, inds)
+        insert!(inds2, 4)
+        @test inds == Indices([1, 2, 3])
+        @test 4 ∉ inds
+        @test convert(Indices{Int}, inds) === inds
+    end
+
     @testset "rand" begin
         inds = Indices(["a", "b", "c", "d", "e"])
         for i = 1:100

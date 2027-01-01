@@ -61,7 +61,7 @@ Dictionary(indexable) = Dictionary(keys(indexable), values(indexable))
 Dictionary{I}(indexable) where {I} = Dictionary{I}(keys(indexable), values(indexable))
 Dictionary{I, T}(indexable) where {I, T} = Dictionary{I, T}(keys(indexable), values(indexable))
 
-Dictionary{I, T}(indexable::Dictionary) where {I, T} = Dictionary{I, T}(convert(Indices{I}, keys(indexable)), convert(Vector{T}, indexable.values), nothing)
+Dictionary{I, T}(indexable::Dictionary) where {I, T} = convert(Dictionary{I, T}, indexable)
 
 
 """
@@ -166,7 +166,8 @@ function Dictionary{I, T}(inds::Indices{I}, ::UndefInitializer) where {I, T}
 end
 
 function Base.convert(::Type{Dictionary{I, T}}, dict::Dictionary) where {I, T}
-    return Dictionary{I, T}(convert(Indices{I}, dict.indices), convert(Vector{T}, dict.values), nothing)
+    # Sharing only the indices or only the values would let insertions corrupt the other dictionary
+    return Dictionary{I, T}(copy(dict.indices, I), collect(T, dict.values), nothing)
 end
 Base.convert(::Type{T}, dict::T) where {T<:Dictionary} = dict
 

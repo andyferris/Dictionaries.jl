@@ -123,8 +123,8 @@ Base.convert(::Type{Indices{I}}, inds::Indices{I}) where {I} = inds
 function Base.convert(::Type{Indices{I}}, inds::AbstractIndices) where {I}
     # Fast path
     if inds isa Indices
-        # Note: `convert` doesn't have copy semantics
-        return Indices{I}(_slots(inds), _hashes(inds), convert(Vector{I}, _values(inds)), _holes(inds))
+        # The hash table can't be shared, as inserting into one would corrupt the other
+        return copy(inds, I)
     end
 
     # The input is already unique
