@@ -154,6 +154,19 @@
         @test isequal(distinct([1,2,3]), res)
     end
 
+    @testset "sizehint!" begin
+        inds = Indices(1:20)
+        delete!(inds, 3)
+        @test sizehint!(inds, 1000) === inds
+        @test inds == Indices([1:2; 4:20])
+        n_slots = length(inds.slots)
+        foreach(i -> insert!(inds, i), 21:1000)
+        @test length(inds.slots) == n_slots
+        @test all(in(inds), 4:1000)
+        @test sizehint!(inds, 1) === inds
+        @test length(inds) == 999
+    end
+
     @testset "set logic" begin
         i1 = Indices([1,2])
         i2 = Indices([2,3])
@@ -234,16 +247,10 @@
 
     # TODO: token interface
 
-    @testset "sizehint!" begin
-        inds = Indices(1:20)
-        delete!(inds, 3)
-        @test sizehint!(inds, 1000) === inds
-        @test inds == Indices([1:2; 4:20])
-        n_slots = length(inds.slots)
-        foreach(i -> insert!(inds, i), 21:1000)
-        @test length(inds.slots) == n_slots
-        @test all(in(inds), 4:1000)
-        @test sizehint!(inds, 1) === inds
-        @test length(inds) == 999
+    @testset "lookup after sort!" begin
+        inds = sort!(Indices([3, 1, 2])) # a permutation which is not its own inverse
+        @test inds == Indices([1, 2, 3])
+        @test all(in(inds), 1:3)
+        @test delete!(inds, 1) == Indices([2, 3])
     end
 end
