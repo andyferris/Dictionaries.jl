@@ -34,26 +34,18 @@ end
 
 function Base.iterate(inds::FilteredIndices{I}, s...) where {I}
     tmp = iterate(parent(inds), s...)
-    tmp === nothing && return nothing
-    (i::I, s2) = tmp
-    if _pred(inds)(i)
-        return (i, s2)
-    else
-        return iterate(inds, s2)
+    while tmp !== nothing
+        (i::I, s2) = tmp
+        if _pred(inds)(i)
+            return (i, s2)
+        end
+        tmp = iterate(parent(inds), s2)
     end
     return nothing
 end
 
 function Base.iterate(inds::ReverseIndices{I,<:FilteredIndices}, s...) where {I}
-    tmp = iterate(Iterators.reverse(parent(inds)), s...)
-    tmp === nothing && return nothing
-    (i::I, s2) = tmp
-    if _pred(inds)(i)
-        return (i, s2)
-    else
-        return iterate(inds, s2)
-    end
-    return nothing
+    return iterate(Iterators.reverse(parent(inds)), s...)
 end
 
 istokenizable(inds::FilteredIndices) = istokenizable(parent(inds))
@@ -137,7 +129,7 @@ end
 # TODO: export `unsafe_filter`, or hook up to certain datatypes or something
 function unsafe_filter(pred, dict::AbstractDictionary)
     out = copy(dict)
-    Base.unsafe_filter!(pred, dict)
+    Base.unsafe_filter!(pred, out)
     return out
 end
 
@@ -182,7 +174,7 @@ istokenizable(dict::FilteredDictionary) = istokenizable(parent(dict))
 @propagate_inbounds function gettoken(dict::FilteredDictionary, i)
     (hastoken, token) = gettoken(parent(dict), i)
     @boundscheck if hastoken
-        return (_pred(dict)(@inbounds gettokenvalue(parent, token)), token)
+        return (_pred(dict)(@inbounds gettokenvalue(parent(dict), token)), token)
     end
     return (hastoken, token)
 end

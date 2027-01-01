@@ -44,4 +44,23 @@
         @test rand(filterview(iseven, d)) in [2,4]
     end
     @test_throws ArgumentError rand(filterview(x -> false, d))
+
+    @testset "filtered views" begin
+        d = Dictionary([1, 2, 3], [10, 21, 30])
+        v = filterview(isodd, d)
+        @test get(v, 2, 0) == 21
+        @test get(v, 1, 0) == 0
+        @test get(v, 4, 0) == 0
+
+        # Long runs of rejected elements must not overflow the stack
+        inds = filterview(>(10^6), Indices(1:10^6+1))
+        @test collect(inds) == [10^6 + 1]
+        @test collect(ReverseIndices{Int, typeof(inds)}(inds)) == [10^6 + 1]
+    end
+
+    @testset "unsafe_filter" begin
+        d = UnorderedDictionary([1, 2, 3], [1, 2, 3])
+        @test isdictequal(Dictionaries.unsafe_filter(isodd, d), Dictionary([1, 3], [1, 3]))
+        @test length(d) == 3
+    end
 end
