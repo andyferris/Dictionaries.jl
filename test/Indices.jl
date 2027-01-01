@@ -213,6 +213,16 @@
         end
     end
 
+    @testset "reverse with holes" begin
+        inds = Indices(string.(1:8))
+        delete!(inds, "2")
+        r = reverse(inds)
+        @test r == Indices(string.([8, 7, 6, 5, 4, 3, 1]))
+        @test all(in(r), inds)
+        @test "2" ∉ r
+        @test length(inds) == 7
+    end
+
     @testset "sort" begin
         inds = Indices([1, 5, 2])
         @test sort(inds)::Indices == Indices([1, 2, 5])
