@@ -314,4 +314,25 @@ end
     @test length(d.values) == length(keys(d).slots) == 64
     insert!(d, 1, 2)
     @test d[1] == 2
+
+    @testset "failed or nested insertion" begin
+        d = UnorderedDictionary{Int, Int}()
+        @test_throws ErrorException get!(() -> error("failed"), d, 1)
+        @test isempty(d)
+        @test_throws InexactError get!(() -> 1.5, d, 1)
+        @test isempty(d)
+        @test_throws InexactError setwith!(+, d, 1, 1.5)
+        @test isempty(d)
+        @test_throws InexactError mergewith!(+, d, Dictionary([1], [1.5]))
+        @test isempty(d)
+        @test setwith!(+, d, 1, 2.0) === d
+        @test d[1] === 2
+
+        # The callback inserts into the same dictionary, causing it to be rehashed
+        memo = UnorderedDictionary{Int, Int}()
+        fib(n) = n < 2 ? n : get!(() -> fib(n - 1) + fib(n - 2), memo, n)
+        @test fib(60) == 1548008755920
+        @test length(memo) == 59
+        @test all(n -> memo[n] == memo[n - 1] + memo[n - 2], 4:60)
+    end
 end

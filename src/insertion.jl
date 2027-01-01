@@ -198,7 +198,10 @@ Update the value at `i` with the function `f` (`f(dict[i], value)`) or insert `v
 
 Hint: Use [`mergewith!`](@ref) to merge `Dictionary`s together.
 """
-function setwith!(f, d::AbstractDictionary{I}, i, value) where {I}
+function setwith!(f, d::AbstractDictionary{I, T}, i, value) where {I, T}
+    if !(value isa T) && !gettoken(d, i)[1]
+        return set!(d, i, value) # The conversion may throw, which must happen before insertion
+    end
     (had_token, token) = gettoken!(d, i)
     new_value = had_token ? f(@inbounds(gettokenvalue(d, token)), value) : value
     @inbounds settokenvalue!(d, token, new_value)
@@ -265,14 +268,14 @@ end
 
 
 function Base.get!(f::Callable, d::AbstractDictionary{I, T}, i::I) where {I, T}
-    (hadindex, token) = gettoken!(d, i)
-    if hadindex
+    (hasindex, token) = gettoken(d, i)
+    if hasindex
         return @inbounds gettokenvalue(d, token)
-    else
-        default = convert(T, f())
-        @inbounds settokenvalue!(d, token, default)
-        return default
     end
+    # `f` may throw or modify `d`, so only insert once its result is known
+    default = convert(T, f())
+    set!(d, i, default)
+    return default
 end
 
 
@@ -338,12 +341,7 @@ end
 
 function Base.mergewith!(combiner, d::AbstractDictionary, d2::AbstractDictionary)
     for (i, v) in pairs(d2)
-        (hasindex, token) = gettoken!(d, i)
-        if hasindex
-            @inbounds settokenvalue!(d, token, combiner(gettokenvalue(d, token), v))
-        else
-            @inbounds settokenvalue!(d, token, v)
-        end
+        setwith!(combiner, d, i, v)
     end
     return d
 end
