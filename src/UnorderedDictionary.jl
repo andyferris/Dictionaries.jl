@@ -150,14 +150,12 @@ end
 function gettoken!(d::UnorderedDictionary{T}, key::T) where {T}
     indices = keys(d)
     (token, values) = _gettoken!(indices, d.values, key)
-    if token < 0
-        (token, values) = _insert!(indices, values, key, -token)
-        d.values = values
-        return (false, token)
-    else
-        d.values = values
+    if token > 0
         return (true, token)
-    end 
+    end
+    d.values = values # May have been replaced while making space for `key`
+    (token, _) = _insert!(indices, values, key, -token)
+    return (false, token)
 end
 
 function Base.copy(d::UnorderedDictionary{I, T}) where {I, T}

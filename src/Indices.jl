@@ -391,44 +391,44 @@ function gettoken!(indices::Indices{I}, i::I, values = ()) where {I}
     full_hash = hash(i) & hash_mask
     n_slots = length(_slots(indices))
     bit_mask = n_slots - 1 # n_slots is always a power of two
-    n_values = length(_values(indices))
     hashes = indices.hashes
 
     trial_slot = reinterpret(Int, full_hash) & bit_mask
-    trial_index = 0
     deleted_slot = 0
     @inbounds while true
         trial_slot = (trial_slot + 1)
         trial_index = _slots(indices)[trial_slot]
-        if trial_index == 0
-            break
-        elseif trial_index < 0
-            if deleted_slot == 0
-                deleted_slot = trial_slot
-            end
-        else
-            if isbitstype(I) || Base.isbitsunion(I) || I === Symbol || full_hash === @inbounds hashes[trial_index]
+        if trial_index > 0
+            if isbitstype(I) || Base.isbitsunion(I) || I === Symbol || full_hash === hashes[trial_index]
                 value = _values(indices)[trial_index]
                 if i === value || isequal(i, value)
                     return (true, (trial_slot, trial_index))
                 end
             end
+        elseif trial_index == 0
+            new_slot = deleted_slot == 0 ? trial_slot : deleted_slot
+            # Out of line insertion lets `gettoken!` inline, which speeds up finding existing
+            # indices, but only pays for the extra call when `I` is cheap to hash and compare
+            token = if isbitstype(I)
+                @noinline _inserttoken!(indices, i, full_hash, new_slot, values)
+            else
+                @inline _inserttoken!(indices, i, full_hash, new_slot, values)
+            end
+            return (false, token)
+        elseif deleted_slot == 0
+            deleted_slot = trial_slot
         end
 
         trial_slot = trial_slot & bit_mask
         # This is potentially an infinite loop and care must be taken upon insertion not
         # to completely fill the container
     end
+end
 
-    new_index = n_values + 1
-    if deleted_slot == 0
-        # Use the trail slot
-        _slots(indices)[trial_slot] = new_index
-    else
-        # Use the deleted slot
-        trial_slot = deleted_slot
-        _slots(indices)[trial_slot] = new_index
-    end
+function _inserttoken!(indices::Indices{I}, i::I, full_hash::UInt, slot::Int, values) where {I}
+    n_slots = length(_slots(indices))
+    new_index = length(_values(indices)) + 1
+    @inbounds _slots(indices)[slot] = new_index
     push!(_hashes(indices), full_hash)
     push!(_values(indices), i)
     map(values) do (vals)
@@ -446,17 +446,17 @@ function gettoken!(indices::Indices{I}, i::I, values = ()) where {I}
 
         # The slot also has changed
         bit_mask = newsize - 1
-        trial_slot = reinterpret(Int, full_hash) & bit_mask
+        slot = reinterpret(Int, full_hash) & bit_mask
         @inbounds while true
-            trial_slot = (trial_slot + 1)
-            if _slots(indices)[trial_slot] == new_index
+            slot = (slot + 1)
+            if _slots(indices)[slot] == new_index
                 break
             end
-            trial_slot = trial_slot & bit_mask
+            slot = slot & bit_mask
         end
     end
 
-    return (false, (trial_slot, new_index))
+    return (slot, new_index)
 end
 
 @propagate_inbounds function deletetoken!(indices::Indices{I}, (slot, index), values = ()) where {I}
