@@ -385,31 +385,6 @@
         @test all(isassigned(dictcopy, i) for i in keys(dictcopy))
     end
 
-    @testset "merge" begin
-        d1 = Dictionary([1, 2, 3], [1, 2, 3])
-        d2 = Float32.(d1)
-        d3 = Float64.(d1) .+ 0.5
-        @test merge(d1, d2) isa Dictionary{Int, Float32}
-        @test merge(d1, d2, d3) isa Dictionary{Int, Float64}
-        @test merge!(d2, d1) == d1
-        @test_throws InexactError merge!(d1, d2, d3)
-
-        @test mergewith(+, d1, d2, d3) isa Dictionary{Int, Float64}
-        @test_throws InexactError mergewith!(+, d1, d2, d3)
-        @test mergewith(+, d3, d1, d2) isa Dictionary{Int, Float64}
-    end
-
-    @testset "deepcopy" begin
-        local d = Dictionary(1:4, 1:4)
-        delete!(d, 2)
-        @test d == deepcopy(d)
-
-        local k = keys(d)
-        local d_key_copy = deepcopy((k, d, k));
-        @test keys(d_key_copy[2]) == d_key_copy[1]
-        @test d_key_copy[1] === d_key_copy[3]
-    end
-
     @testset "failed or nested insertion" begin
         d = Dictionary{Int, Int}()
         @test_throws ErrorException get!(() -> error("failed"), d, 1)
@@ -438,5 +413,30 @@
         @test fib(60) == 1548008755920
         @test length(memo) == 59
         @test all(n -> memo[n] == memo[n - 1] + memo[n - 2], 4:60)
+    end
+
+    @testset "merge" begin
+        d1 = Dictionary([1, 2, 3], [1, 2, 3])
+        d2 = Float32.(d1)
+        d3 = Float64.(d1) .+ 0.5
+        @test merge(d1, d2) isa Dictionary{Int, Float32}
+        @test merge(d1, d2, d3) isa Dictionary{Int, Float64}
+        @test merge!(d2, d1) == d1
+        @test_throws InexactError merge!(d1, d2, d3)
+
+        @test mergewith(+, d1, d2, d3) isa Dictionary{Int, Float64}
+        @test_throws InexactError mergewith!(+, d1, d2, d3)
+        @test mergewith(+, d3, d1, d2) isa Dictionary{Int, Float64}
+    end
+
+    @testset "deepcopy" begin
+        local d = Dictionary(1:4, 1:4)
+        delete!(d, 2)
+        @test d == deepcopy(d)
+
+        local k = keys(d)
+        local d_key_copy = deepcopy((k, d, k));
+        @test keys(d_key_copy[2]) == d_key_copy[1]
+        @test d_key_copy[1] === d_key_copy[3]
     end
 end

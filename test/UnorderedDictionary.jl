@@ -254,6 +254,36 @@
         @test isequal(keys(randn(d)::UnorderedDictionary{Char, Float64}), UnorderedIndices(['a','b','c']))
     end
 
+    @testset "failed or nested insertion" begin
+        d = UnorderedDictionary{Int, Int}()
+        @test_throws ErrorException get!(() -> error("failed"), d, 1)
+        @test isempty(d)
+        @test_throws InexactError get!(() -> 1.5, d, 1)
+        @test isempty(d)
+        @test_throws InexactError setwith!(+, d, 1, 1.5)
+        @test isempty(d)
+        @test_throws InexactError mergewith!(+, d, Dictionary([1], [1.5]))
+        @test isempty(d)
+        @test setwith!(+, d, 1, 2.0) === d
+        @test d[1] === 2
+        @test setwith!(+, d, 1, 3.0)[1] === 5
+
+        # Keys are converted in the same way whatever the type of the value
+        for value in (1, 1.0)
+            d = UnorderedDictionary{Float32, Int}()
+            setwith!(+, d, 0.1, value)
+            setwith!(+, d, 0.1, value)
+            @test isdictequal(d, Dictionary([0.1f0], [2]))
+        end
+
+        # The callback inserts into the same dictionary, causing it to be rehashed
+        memo = UnorderedDictionary{Int, Int64}()
+        fib(n) = n < 2 ? Int64(n) : get!(() -> fib(n - 1) + fib(n - 2), memo, n)
+        @test fib(60) == 1548008755920
+        @test length(memo) == 59
+        @test all(n -> memo[n] == memo[n - 1] + memo[n - 2], 4:60)
+    end
+
     @testset "rand" begin
         dict = UnorderedDictionary(["a", "b", "c", "d", "e"], 1:5)
         for i = 1:100
@@ -315,33 +345,9 @@ end
     insert!(d, 1, 2)
     @test d[1] == 2
 
-    @testset "failed or nested insertion" begin
-        d = UnorderedDictionary{Int, Int}()
-        @test_throws ErrorException get!(() -> error("failed"), d, 1)
-        @test isempty(d)
-        @test_throws InexactError get!(() -> 1.5, d, 1)
-        @test isempty(d)
-        @test_throws InexactError setwith!(+, d, 1, 1.5)
-        @test isempty(d)
-        @test_throws InexactError mergewith!(+, d, Dictionary([1], [1.5]))
-        @test isempty(d)
-        @test setwith!(+, d, 1, 2.0) === d
-        @test d[1] === 2
-        @test setwith!(+, d, 1, 3.0)[1] === 5
-
-        # Keys are converted in the same way whatever the type of the value
-        for value in (1, 1.0)
-            d = UnorderedDictionary{Float32, Int}()
-            setwith!(+, d, 0.1, value)
-            setwith!(+, d, 0.1, value)
-            @test isdictequal(d, Dictionary([0.1f0], [2]))
-        end
-
-        # The callback inserts into the same dictionary, causing it to be rehashed
-        memo = UnorderedDictionary{Int, Int64}()
-        fib(n) = n < 2 ? Int64(n) : get!(() -> fib(n - 1) + fib(n - 2), memo, n)
-        @test fib(60) == 1548008755920
-        @test length(memo) == 59
-        @test all(n -> memo[n] == memo[n - 1] + memo[n - 2], 4:60)
+    @testset "filter! return value" begin
+        d = UnorderedDictionary([1, 2, 3], [1, 2, 3])
+        @test filter!(isodd, d) === d
+        @test isdictequal(d, Dictionary([1, 3], [1, 3]))
     end
 end

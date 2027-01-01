@@ -37,11 +37,11 @@ Base.parent(dict::ReverseDictionary) = getfield(dict, :dict)
     Iterators.reverse(keys(parent(dict)))
 end
 
-issetable(dict::ReverseDictionary) = issetable(parent(dict))
+issettable(dict::ReverseDictionary) = issettable(parent(dict))
 
 Base.isassigned(dict::ReverseDictionary{I}, i::I) where {I} = isassigned(parent(dict), i)
 @propagate_inbounds Base.getindex(dict::ReverseDictionary{I}, i::I) where {I} = getindex(parent(dict), i)
-@propagate_inbounds Base.setindex!(dict::ReverseDictionary{I, T}, i::I, v::T) where {I, T} = setindex!(parent(dict), v, i)
+@propagate_inbounds Base.setindex!(dict::ReverseDictionary{I, T}, v::T, i::I) where {I, T} = setindex!(parent(dict), v, i)
 
 istokenassigned(dict::ReverseDictionary, t) = istokenassigned(parent(dict), t)
 @propagate_inbounds gettokenvalue(dict::ReverseDictionary, t) = gettokenvalue(parent(dict), t)
