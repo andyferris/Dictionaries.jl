@@ -409,4 +409,19 @@
         @test keys(d_key_copy[2]) == d_key_copy[1]
         @test d_key_copy[1] === d_key_copy[3]
     end
+
+    @testset "convert does not alias" begin
+        for (I, T) in ((Int, Float64), (Any, Int), (Any, Any)), f in (convert, (D, d) -> D(d))
+            d = Dictionary(1:20, 101:120)
+            d2 = f(Dictionary{I, T}, d)
+            @test d2 isa Dictionary{I, T}
+            @test isdictequal(d2, d)
+            insert!(d2, 21, 121)
+            delete!(d2, 1)
+            @test isdictequal(d, Dictionary(1:20, 101:120))
+            @test !haskey(d, 21)
+        end
+        d = Dictionary([1], [2])
+        @test convert(Dictionary{Int, Int}, d) === d
+    end
 end

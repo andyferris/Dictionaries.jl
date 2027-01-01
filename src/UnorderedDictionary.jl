@@ -117,10 +117,18 @@ UnorderedDictionary(indexable) = UnorderedDictionary(keys(indexable), values(ind
 UnorderedDictionary{I}(indexable) where {I} = UnorderedDictionary{I}(keys(indexable), values(indexable))
 UnorderedDictionary{I, T}(indexable) where {I, T} = UnorderedDictionary{I, T}(keys(indexable), values(indexable))
 
-UnorderedDictionary{I, T}(indexable::UnorderedDictionary) where {I, T} = UnorderedDictionary{I, T,}(convert(UnorderedIndices{I}, keys(indexable)), convert(Vector{T}, indexable.values), nothing)
+UnorderedDictionary{I, T}(indexable::UnorderedDictionary) where {I, T} = convert(UnorderedDictionary{I, T}, indexable)
 
 function Base.convert(::Type{UnorderedDictionary{I, T}}, dict::UnorderedDictionary) where {I, T}
-    return UnorderedDictionary{I, T}(convert(UnorderedIndices{I}, dict.indices), convert(Vector{T}, dict.values), nothing)
+    # Copying the indices may move them to other slots, so the values can't be copied as a block
+    inds = keys(dict)
+    out = UnorderedDictionary{I, T}(copy(inds, I), undef)
+    for t in tokens(inds)
+        if istokenassigned(dict, t)
+            out[@inbounds gettokenvalue(inds, t)] = gettokenvalue(dict, t)
+        end
+    end
+    return out
 end
 Base.convert(::Type{T}, dict::T) where {T<:UnorderedDictionary} = dict
 
