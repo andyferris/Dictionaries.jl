@@ -213,6 +213,16 @@
         end
     end
 
+    @testset "reverse with holes" begin
+        inds = Indices(string.(1:8))
+        delete!(inds, "2")
+        r = reverse(inds)
+        @test r == Indices(string.([8, 7, 6, 5, 4, 3, 1]))
+        @test all(in(r), inds)
+        @test "2" ∉ r
+        @test length(inds) == 7
+    end
+
     @testset "sort" begin
         inds = Indices([1, 5, 2])
         @test sort(inds)::Indices == Indices([1, 2, 5])
@@ -234,13 +244,10 @@
 
     # TODO: token interface
 
-    @testset "reverse with holes" begin
-        inds = Indices(string.(1:8))
-        delete!(inds, "2")
-        r = reverse(inds)
-        @test r == Indices(string.([8, 7, 6, 5, 4, 3, 1]))
-        @test all(in(r), inds)
-        @test "2" ∉ r
-        @test length(inds) == 7
+    @testset "lookup after sort!" begin
+        inds = sort!(Indices([3, 1, 2])) # a permutation which is not its own inverse
+        @test inds == Indices([1, 2, 3])
+        @test all(in(inds), 1:3)
+        @test delete!(inds, 1) == Indices([2, 3])
     end
 end

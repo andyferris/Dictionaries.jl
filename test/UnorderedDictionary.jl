@@ -314,4 +314,10 @@ end
     @test length(d.values) == length(keys(d).slots) == 64
     insert!(d, 1, 2)
     @test d[1] == 2
+
+    @testset "filter! return value" begin
+        d = UnorderedDictionary([1, 2, 3], [1, 2, 3])
+        @test filter!(isodd, d) === d
+        @test isdictequal(d, Dictionary([1, 3], [1, 3]))
+    end
 end

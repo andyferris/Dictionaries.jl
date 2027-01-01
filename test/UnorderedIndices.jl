@@ -175,4 +175,11 @@
     end
 
     # TODO: token interface
+
+    @testset "filter! return value" begin
+        inds = UnorderedIndices([1, 2, 3])
+        @test filter!(isodd, inds) === inds
+        @test intersect!(inds, [1]) === inds
+        @test issetequal(inds, [1])
+    end
 end
