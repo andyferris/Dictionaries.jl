@@ -341,6 +341,13 @@ function _gettoken!(h::UnorderedIndices{T}, values::Union{Nothing, Vector}, key:
     end
 
     avail < 0 && return (avail, values)
+    return _extendprobe!(h, values, key, token, iter)
+end
+
+# Kept out of line so that `_gettoken!` is small and fast when the key already exists
+@noinline function _extendprobe!(h::UnorderedIndices{T}, values::Union{Nothing, Vector}, key::T, token::Int, iter::Int) where {T}
+    slots = h.slots
+    sz = length(slots)
 
     # The key definitely isn't present, but a slot may become available if we increase
     # `maxprobe` (up to some reasonable global limits).
