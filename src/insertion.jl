@@ -427,6 +427,7 @@ function Base.unsafe_filter!(pred, dict::AbstractDictionary)
             deletetoken!(dict, token)
         end
     end
+    return dict
 end
 
 # Factories for insertable Dictionaries/Indices

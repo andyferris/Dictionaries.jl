@@ -234,6 +234,21 @@
         end
     end
 
+    @testset "convert does not alias" begin
+        for (I, T) in ((Int, Float64), (Any, Int), (Any, Any)), f in (convert, (D, d) -> D(d))
+            d = UnorderedDictionary(1:20, 101:120)
+            d2 = f(UnorderedDictionary{I, T}, d)
+            @test d2 isa UnorderedDictionary{I, T}
+            @test isdictequal(d2, d)
+            insert!(d2, 21, 121)
+            delete!(d2, 1)
+            @test isdictequal(d, UnorderedDictionary(1:20, 101:120))
+            @test !haskey(d, 21)
+        end
+        d = UnorderedDictionary([1], [2])
+        @test convert(UnorderedDictionary{Int, Int}, d) === d
+    end
+
     @testset "Factories" begin
         d = UnorderedDictionary(['a','b','c'], [1,2,3])
         @test similar(d) isa UnorderedDictionary{Char, Int}
@@ -315,18 +330,9 @@ end
     insert!(d, 1, 2)
     @test d[1] == 2
 
-    @testset "convert does not alias" begin
-        for (I, T) in ((Int, Float64), (Any, Int), (Any, Any)), f in (convert, (D, d) -> D(d))
-            d = UnorderedDictionary(1:20, 101:120)
-            d2 = f(UnorderedDictionary{I, T}, d)
-            @test d2 isa UnorderedDictionary{I, T}
-            @test isdictequal(d2, d)
-            insert!(d2, 21, 121)
-            delete!(d2, 1)
-            @test isdictequal(d, UnorderedDictionary(1:20, 101:120))
-            @test !haskey(d, 21)
-        end
-        d = UnorderedDictionary([1], [2])
-        @test convert(UnorderedDictionary{Int, Int}, d) === d
+    @testset "filter! return value" begin
+        d = UnorderedDictionary([1, 2, 3], [1, 2, 3])
+        @test filter!(isodd, d) === d
+        @test isdictequal(d, Dictionary([1, 3], [1, 3]))
     end
 end

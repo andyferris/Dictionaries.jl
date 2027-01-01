@@ -201,6 +201,15 @@
         @test convert(Indices{Int64}, ai)::Indices{Int64} == i
     end
 
+    @testset "convert does not alias" begin
+        inds = Indices([1, 2, 3])
+        inds2 = convert(Indices{Any}, inds)
+        insert!(inds2, 4)
+        @test inds == Indices([1, 2, 3])
+        @test 4 ∉ inds
+        @test convert(Indices{Int}, inds) === inds
+    end
+
     @testset "rand" begin
         inds = Indices(["a", "b", "c", "d", "e"])
         for i = 1:100
@@ -234,12 +243,10 @@
 
     # TODO: token interface
 
-    @testset "convert does not alias" begin
-        inds = Indices([1, 2, 3])
-        inds2 = convert(Indices{Any}, inds)
-        insert!(inds2, 4)
+    @testset "lookup after sort!" begin
+        inds = sort!(Indices([3, 1, 2])) # a permutation which is not its own inverse
         @test inds == Indices([1, 2, 3])
-        @test 4 ∉ inds
-        @test convert(Indices{Int}, inds) === inds
+        @test all(in(inds), 1:3)
+        @test delete!(inds, 1) == Indices([2, 3])
     end
 end
