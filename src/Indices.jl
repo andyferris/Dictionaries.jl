@@ -572,12 +572,13 @@ function Base.sort!(inds::Indices; kwargs...)
         rehash!(inds, length(inds.slots))
     end
     perm = sortperm(inds.values; kwargs...)
+    iperm = invperm(perm)
     inds.values = @inbounds inds.values[perm]
     inds.hashes = @inbounds inds.hashes[perm]
     @inbounds for i in keys(inds.slots)
         s = inds.slots[i]
         if s > 0
-            inds.slots[i] = perm[s]
+            inds.slots[i] = iperm[s]
         end
     end
     return inds
