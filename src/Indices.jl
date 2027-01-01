@@ -415,7 +415,8 @@ function gettoken!(indices::Indices{I}, i::I, values = ()) where {I}
         _slots(indices)[trial_slot] = new_index
     else
         # Use the deleted slot
-        _slots(indices)[deleted_slot] = new_index
+        trial_slot = deleted_slot
+        _slots(indices)[trial_slot] = new_index
     end
     push!(_hashes(indices), full_hash)
     push!(_values(indices), i)
